@@ -10,3 +10,6 @@ Choisit dans un dictionnaire le mot à chercher et adapte la difficulte en adapt
 lancement : 
 lependu
 ou lependu dico.txt
+ou lependu prenoms.txt
+ou lependu villes.txt
+ou lependu pays.txt
