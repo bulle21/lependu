@@ -13,6 +13,7 @@
 
 #define BEEP	1
 
+#define ENCRYPTION_KEY 42
 #define MAX_LIGNE 1000
 #define MAX_MOTS 50
 #define MAX_MOT 100
@@ -55,7 +56,6 @@ char 	**read_dictionary(const char *,int *);
 char 	*select_random_word(char **,int);
 void 	free_dictionary(char **,int);
 void 	dessiner_pendu(WINDOW *,PenduEtat);
-//int 	deja_trouve(int,char *,int);
 int 	calcul_max_tentatives(const char *);
 void 	finish(int);
 void 	lectureScoreDansFichier(char *);

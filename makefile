@@ -19,7 +19,7 @@ clean:
 	rm -f $(OBJ)
 
 mrproper: clean
-	rm -f $(TARGET)
+	rm -f $(TARGET) score.hi
 
 re: mrproper all
 

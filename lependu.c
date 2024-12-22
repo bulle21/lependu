@@ -24,13 +24,23 @@ struct 	S_DictionnaireSynonymes *dicoS;
 
 
 
+// Fonction pour crypter/décrypter une chaîne (utilise XOR)
+void encrypt_decrypt(char *str) {
+    int i;
+    for(i = 0; str[i] != '\0'; i++) {
+        str[i] = str[i] ^ ENCRYPTION_KEY;
+    }
+}
+
+// Fonction modifiée pour écrire le score crypté
 void ecrireScoreDansFichier(char *f) 
 {
-FILE *file, *temp;
-char ligne[256], temp_filename[] = "scoresXXXXXX"; // Modèle pour mktemp
-int 	fd,updated = 0;
+FILE 	*file, *temp;
+char 	ligne[256], temp_filename[] = "scoresXXXXXX",
+	decrypted_line[256],encrypted_line[256];
+int  	fd,updated = 0;
 
-// Créer un fichier temporaire avec mktemp
+// Créer un fichier temporaire avec mkstemp
 fd = mkstemp(temp_filename);
 if(fd == -1) {
     perror("Erreur lors de la création du fichier temporaire");
@@ -49,50 +59,66 @@ if(temp == NULL) {
 file = fopen(FICHIER_DES_SCORES, "r");
 if(file != NULL) {
     while(fgets(ligne, sizeof(ligne), file)) {
-        ligne[strcspn(ligne,"\n")] = '\0'; // Supprimer le saut de ligne
+        
+        // Retirer le saut de ligne pour le décryptage
+        ligne[strcspn(ligne, "\n")] = '\0';
+        
+        // Décrypter la ligne pour la comparaison
+        strcpy(decrypted_line, ligne);
+        encrypt_decrypt(decrypted_line);
 
         // Vérifier si la ligne correspond au fichier
-        if(strncmp(ligne,f,strlen(f)) == 0 && ligne[strlen(f)] == ':') {
-            // Mettre à jour la ligne avec le nouveau score
-            fprintf(temp,"%s:Score:%d\n",f,score);
+        if(strncmp(decrypted_line,f,strlen(f)) == 0 && decrypted_line[strlen(f)] == ':') {
+            // Créer et crypter la nouvelle ligne
+            snprintf(encrypted_line,sizeof(encrypted_line),"%s:Score:%d",f,score);
+            encrypt_decrypt(encrypted_line);
+            fprintf(temp,"%s\n",encrypted_line);
             updated = 1;
             } 
 	else 
-             fprintf(temp,"%s\n",ligne); // Copier les lignes non concernées
-            
+            fprintf(temp, "%s\n", ligne); // Garder la ligne cryptée originale
         }
+
     fclose(file);
     }
 
-// Si aucune mise à jour n'a été faite, ajouter une nouvelle ligne
-if(!updated) 
-    fprintf(temp,"%s:Score:%d\n",f,score);
+// Si aucune mise à jour n'a été faite, ajouter une nouvelle ligne cryptée
+if(!updated) {
+    snprintf(encrypted_line,sizeof(encrypted_line),"%s:Score:%d",f,score);
+    encrypt_decrypt(encrypted_line);
+    fprintf(temp,"%s\n",encrypted_line);
+    }
 
 fclose(temp);
 
 // Remplacer le fichier principal avec le fichier temporaire
-if(rename(temp_filename,FICHIER_DES_SCORES) != 0) {
+if(rename(temp_filename, FICHIER_DES_SCORES) != 0) {
     perror("Erreur lors du remplacement du fichier des scores");
     remove(temp_filename);
     }
 }
 
-void lectureScoreDansFichier(char *f)
+
+// Fonction modifiée pour lire le score crypté
+void lectureScoreDansFichier(char *f) 
 {
 FILE *file;
-char ligne[256];
-char *token;
+char ligne[256],decrypted_line[256],*token;
 
 record = 0; // Valeur par défaut si aucun score trouvé
 
 file = fopen(FICHIER_DES_SCORES, "r");
 if(file != NULL) {
-    while(fgets(ligne,sizeof(ligne),file)) {
+    while(fgets(ligne, sizeof(ligne), file)) {
         // Supprimer le saut de ligne
         ligne[strcspn(ligne, "\n")] = '\0';
+            
+        // Décrypter la ligne
+        strcpy(decrypted_line, ligne);
+        encrypt_decrypt(decrypted_line);
 
         // Extraire le nom du fichier
-        token = strtok(ligne,":");
+        token = strtok(decrypted_line, ":");
         if(token != NULL && strcmp(token, f) == 0) {
             // Extraire le score
             token = strtok(NULL, ":");
@@ -107,7 +133,6 @@ if(file != NULL) {
     fclose(file);
     }
 }
-
 
 // Fonction pour libérer la mémoire du dictionnaire
 void liberer_dictionnaireS(dico)
@@ -316,33 +341,48 @@ free(words);
 
 void enlever_accents(char *chaine) 
 {
-    if (chaine == NULL) return;
+char *src = chaine;
+char dest[256]; // Pour stocker la chaîne transformée
+int  i = 0;
 
-    char *src = chaine;
-    char dest[256]; // Pour stocker la chaîne transformée
-    int i = 0;
+if(chaine == NULL) 
+	return;
 
-    while (*src) {
-        // Identifier les caractères accentués en UTF-8
-        if ((unsigned char)*src == 0xC3) { // Les caractères accentués commencent par 0xC3 en UTF-8
-            switch ((unsigned char)src[1]) {
-                case 0xA0: case 0xA1: case 0xA2: case 0xA3: case 0xA4: case 0xA5: dest[i++] = 'a'; break;
-                case 0xA8: case 0xA9: case 0xAA: case 0xAB: dest[i++] = 'e'; break;
-                case 0xAC: case 0xAD: case 0xAE: case 0xAF: dest[i++] = 'i'; break;
-                case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: dest[i++] = 'o'; break;
-                case 0xB9: case 0xBA: case 0xBB: case 0xBC: dest[i++] = 'u'; break;
-                case 0xBD: case 0xBE: dest[i++] = 'y'; break;
-                case 0x87: dest[i++] = 'c'; break;
-                default: break;
+while(*src) {
+    // Identifier les caractères accentués en UTF-8
+    if((unsigned char) *src == 0xC3) { // Les caractères accentués commencent par 0xC3 en UTF-8
+        switch((unsigned char)src[1]) {
+            case 0xA0: case 0xA1: case 0xA2: case 0xA3: case 0xA4: case 0xA5: 
+		    dest[i++] = 'a'; 
+		    break;
+            case 0xA8: case 0xA9: case 0xAA: case 0xAB: 
+		    dest[i++] = 'e'; 
+		    break;
+            case 0xAC: case 0xAD: case 0xAE: case 0xAF: 
+		    dest[i++] = 'i'; 
+		    break;
+            case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: 
+		    dest[i++] = 'o'; 
+		    break;
+            case 0xB9: case 0xBA: case 0xBB: case 0xBC: 
+		    dest[i++] = 'u'; 
+		    break;
+            case 0xBD: case 0xBE: 
+		    dest[i++] = 'y'; 
+		    break;
+            case 0x87: dest[i++] = 'c'; 
+		    break;
+            default: 
+		    break;
             }
-            src += 2; // Sauter les deux octets du caractère UTF-8
-        } else {
-            dest[i++] = *src++; // Copier les caractères non accentués
-        }
+        src += 2; // Sauter les deux octets du caractère UTF-8
+    	} 
+    else 
+        dest[i++] = *src++; // Copier les caractères non accentués
     }
 
-    dest[i] = '\0'; // Terminer la chaîne
-    strcpy(chaine, dest); // Copier la chaîne transformée dans l'original
+dest[i] = '\0'; // Terminer la chaîne
+strcpy(chaine,dest); // Copier la chaîne transformée dans l'original
 }
 
 
@@ -404,19 +444,6 @@ void dessiner_pendu(WINDOW *win, PenduEtat etape)
     mvwprintw(win, 8, 10, "=========");
 
     wrefresh(win);
-}
-
-int deja_trouve(int ch,char *mot_affiche,int lg)
-{
-int i,trouve;
-
-trouve = 0;
-for(i = 0;i < lg;i ++)
-	if(mot_affiche[i] == ch && mot_affiche[i] != '_')	{
-		trouve = 1;
-		break;
-		}
-return(trouve);
 }
 
 // Fonction pour calcul dynamiquement les tentatives
