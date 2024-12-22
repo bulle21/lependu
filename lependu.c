@@ -1,33 +1,238 @@
 #include "pendu.h"
 
+
+// Structure pour représenter un mot et ses synonymes
+struct S_MotSynonymes {
+    	char *mot;           // Le mot principal
+    	char **synonymes;    // Tableau de synonymes
+    	int nb_synonymes;    // Nombre de synonymes
+	};
+
+// Structure pour le dictionnaire complet
+struct S_DictionnaireSynonymes {
+    	struct S_MotSynonymes *dico;  // Tableau de mots et synonymes
+    	int nb_mots;         // Nombre total de mots
+	};
+
+
 // les globales
 int 	record,score,max_erreurs,word_count;
-char 	*mot_a_chercher,
+char 	dicoName[LG_DICONAME],
+	*mot_a_chercher,
      	**dictionary;
+struct 	S_DictionnaireSynonymes *dicoS;
 
-// lecture du score dans un fichier
-void lectureScoreDansFichier(void) 
+
+
+void ecrireScoreDansFichier(char *f) 
+{
+FILE *file, *temp;
+char ligne[256], temp_filename[] = "scoresXXXXXX"; // Modèle pour mktemp
+int 	fd,updated = 0;
+
+// Créer un fichier temporaire avec mktemp
+fd = mkstemp(temp_filename);
+if(fd == -1) {
+    perror("Erreur lors de la création du fichier temporaire");
+    return;
+    }
+
+// Ouvrir le fichier temporaire en mode écriture
+temp = fdopen(fd, "w");
+if(temp == NULL) {
+    perror("Erreur lors de l'ouverture du fichier temporaire");
+    close(fd);
+    return;
+    }
+
+// Ouvrir le fichier des scores en lecture
+file = fopen(FICHIER_DES_SCORES, "r");
+if(file != NULL) {
+    while(fgets(ligne, sizeof(ligne), file)) {
+        ligne[strcspn(ligne,"\n")] = '\0'; // Supprimer le saut de ligne
+
+        // Vérifier si la ligne correspond au fichier
+        if(strncmp(ligne,f,strlen(f)) == 0 && ligne[strlen(f)] == ':') {
+            // Mettre à jour la ligne avec le nouveau score
+            fprintf(temp,"%s:Score:%d\n",f,score);
+            updated = 1;
+            } 
+	else 
+             fprintf(temp,"%s\n",ligne); // Copier les lignes non concernées
+            
+        }
+    fclose(file);
+    }
+
+// Si aucune mise à jour n'a été faite, ajouter une nouvelle ligne
+if(!updated) 
+    fprintf(temp,"%s:Score:%d\n",f,score);
+
+fclose(temp);
+
+// Remplacer le fichier principal avec le fichier temporaire
+if(rename(temp_filename,FICHIER_DES_SCORES) != 0) {
+    perror("Erreur lors du remplacement du fichier des scores");
+    remove(temp_filename);
+    }
+}
+
+void lectureScoreDansFichier(char *f)
 {
 FILE *file;
+char ligne[256];
+char *token;
+
+record = 0; // Valeur par défaut si aucun score trouvé
 
 file = fopen(FICHIER_DES_SCORES, "r");
 if(file != NULL) {
-	fscanf(file,"Score:%d",&record);
-    	fclose(file); 
-    	} 
+    while(fgets(ligne,sizeof(ligne),file)) {
+        // Supprimer le saut de ligne
+        ligne[strcspn(ligne, "\n")] = '\0';
+
+        // Extraire le nom du fichier
+        token = strtok(ligne,":");
+        if(token != NULL && strcmp(token, f) == 0) {
+            // Extraire le score
+            token = strtok(NULL, ":");
+            if(token != NULL && strcmp(token, "Score") == 0) {
+                token = strtok(NULL, ":");
+                if(token != NULL) 
+                    record = atoi(token);
+                }
+            break;
+            }
+        }
+    fclose(file);
+    }
 }
 
-// ecriture du score dans un fichier
-void ecrireScoreDansFichier(void) 
+
+// Fonction pour libérer la mémoire du dictionnaire
+void liberer_dictionnaireS(dico)
+struct S_DictionnaireSynonymes *dico; 
 {
-FILE *file;
+int i,j;
 
-file = fopen(FICHIER_DES_SCORES, "w");
-if(file != NULL) {
-    fprintf(file, "Score:%d\n",score); 
-    fclose(file); 
-    } 
+if(dico == NULL) 
+	return;
+
+for(i = 0;i < dico -> nb_mots;i ++) {
+    free(dico -> dico[i].mot);
+    for(j = 0;j < dico -> dico[i].nb_synonymes;j++) 
+        free(dico -> dico[i].synonymes[j]);
+    free(dico -> dico[i].synonymes);
+    }
+free(dico->dico);
+free(dico);
 }
+
+// Fonction pour charger le dictionnaire de synonymes
+struct S_DictionnaireSynonymes *charger_synonymes(const char *nom_fichier) 
+{
+FILE 	*fichier;
+char 	ligne[MAX_LIGNE],
+	*token;
+struct S_DictionnaireSynonymes *dico;
+    
+// Allouer la structure du dictionnaire
+dico = (struct S_DictionnaireSynonymes *) malloc(sizeof(struct S_DictionnaireSynonymes));
+if(dico == NULL) {
+    perror("Erreur d'allocation mémoire pour le dictionnaire");
+    return(NULL);
+    }
+    
+// Initialiser le nombre de mots
+dico -> nb_mots = 0;
+dico -> dico = NULL;
+
+// Ouvrir le fichier
+fichier = fopen(nom_fichier,"r");
+if(fichier == NULL) {
+    perror("Erreur lors de l'ouverture du fichier");
+    free(dico);
+    return(NULL);
+    }
+
+// Premier passage pour compter le nombre de lignes
+while(fgets(ligne,sizeof(ligne),fichier)) 
+    (dico -> nb_mots) ++;
+
+rewind(fichier);
+
+// Allouer de la mémoire pour les mots
+dico -> dico = (struct S_MotSynonymes *) malloc(dico->nb_mots * sizeof(struct S_MotSynonymes));
+
+if(dico -> dico == NULL) {
+    perror("Erreur d'allocation mémoire pour les mots");
+    fclose(fichier);
+    free(dico);
+    return(NULL);
+    }
+
+// Réinitialiser le compteur
+dico -> nb_mots = 0;
+
+// Lire les lignes
+while(fgets(ligne,sizeof(ligne),fichier)) {
+    // Supprimer le saut de ligne
+    ligne[strcspn(ligne, "\n")] = 0;
+
+    // Séparer les mots
+    token = strtok(ligne, ",");
+    if(token == NULL) 
+	    continue;
+
+    // Allouer mémoire pour le mot principal
+    dico -> dico[dico -> nb_mots].mot = strdup(token);
+        
+    // Allouer mémoire pour les synonymes
+    dico -> dico[dico -> nb_mots].synonymes = (char **) malloc(MAX_MOTS * sizeof(char*));
+    dico -> dico[dico -> nb_mots].nb_synonymes = 0;
+
+    // Collecter les synonymes
+    while((token = strtok(NULL, ",")) != NULL) {
+        if(dico -> dico[dico -> nb_mots].nb_synonymes < MAX_MOTS) {
+            dico -> dico[dico -> nb_mots].synonymes[dico -> dico[dico -> nb_mots].nb_synonymes] = strdup(token);
+            dico -> dico[dico -> nb_mots].nb_synonymes++;
+            }
+        }
+
+    dico->nb_mots ++;
+    }
+
+fclose(fichier);
+return(dico);
+}
+
+// Fonction pour trouver un synonyme au hasard pour un mot donné
+char *fct_synonyme(struct S_DictionnaireSynonymes *dico,const char *mot) 
+{
+int i,index;
+
+if(dico == NULL) 
+	return(NULL);
+
+// Initialiser le générateur de nombres aléatoires
+srand(time(NULL));
+
+// Rechercher le mot dans le dictionnaire
+for(i = 0;i < dico -> nb_mots;i++) {
+	enlever_accents(dico -> dico[i].mot); // enlever accents eventuellment ... OH
+    	if(strcasecmp(dico -> dico[i].mot,mot) == 0) {
+        	// Si des synonymes existent
+        	if(dico -> dico[i].nb_synonymes > 0) {
+            		// Choisir un synonyme au hasard
+            		index = rand() % dico -> dico[i].nb_synonymes;
+            		return(strdup(dico -> dico[i].synonymes[index]));
+            		}
+        	break;
+        	}
+    	}
+return(NULL);
+}
+
 
 char **read_dictionary(const char *filename, int *word_count) 
 {
@@ -105,6 +310,42 @@ for(i = 0; i < word_count; i++)
 free(words);
 }
 
+
+#include <stdio.h>
+#include <string.h>
+
+void enlever_accents(char *chaine) 
+{
+    if (chaine == NULL) return;
+
+    char *src = chaine;
+    char dest[256]; // Pour stocker la chaîne transformée
+    int i = 0;
+
+    while (*src) {
+        // Identifier les caractères accentués en UTF-8
+        if ((unsigned char)*src == 0xC3) { // Les caractères accentués commencent par 0xC3 en UTF-8
+            switch ((unsigned char)src[1]) {
+                case 0xA0: case 0xA1: case 0xA2: case 0xA3: case 0xA4: case 0xA5: dest[i++] = 'a'; break;
+                case 0xA8: case 0xA9: case 0xAA: case 0xAB: dest[i++] = 'e'; break;
+                case 0xAC: case 0xAD: case 0xAE: case 0xAF: dest[i++] = 'i'; break;
+                case 0xB2: case 0xB3: case 0xB4: case 0xB5: case 0xB6: dest[i++] = 'o'; break;
+                case 0xB9: case 0xBA: case 0xBB: case 0xBC: dest[i++] = 'u'; break;
+                case 0xBD: case 0xBE: dest[i++] = 'y'; break;
+                case 0x87: dest[i++] = 'c'; break;
+                default: break;
+            }
+            src += 2; // Sauter les deux octets du caractère UTF-8
+        } else {
+            dest[i++] = *src++; // Copier les caractères non accentués
+        }
+    }
+
+    dest[i] = '\0'; // Terminer la chaîne
+    strcpy(chaine, dest); // Copier la chaîne transformée dans l'original
+}
+
+
 void dessiner_pendu(WINDOW *win, PenduEtat etape) 
 {
     // Effacer la fenêtre avant de redessiner
@@ -116,6 +357,10 @@ void dessiner_pendu(WINDOW *win, PenduEtat etape)
     // Dessin de la potence (toujours affichée)
     mvwprintw(win, 2, 10, "   +---+");
     mvwprintw(win, 3, 10, "   |   |");
+       	    	mvwprintw(win, 4, 10, "       |");
+            	mvwprintw(win, 5, 10, "       |");
+            	mvwprintw(win, 6, 10, "       |");
+            	mvwprintw(win, 7, 10, "       |");
 
     // Dessin progressif selon l'état
     if (etape >= TETE) {
@@ -193,7 +438,7 @@ return(8);                // Mots très longs
 void finish(int n)
 {
 if(record < score)
-	ecrireScoreDansFichier();
+	ecrireScoreDansFichier(dicoName);
 
 // Libération mémoire et fermeture ncurses
 free(mot_a_chercher);
@@ -208,22 +453,28 @@ int main(int n,char **t)
 {
 int 	essais = 0,i,trouve,ch;
 char 	choix,mot_affiche[MAX_WORD_LENGTH],
-	rejouer,dico[32],
-	lettre_deja_saisie = 0,
+	rejouer, lettre_deja_saisie = 0,
 	lettres_incorrectes[MAX_WRONG_LETTERS] = {0}; // Tableau pour stocker les lettres incorrectes
-int 	nb_lettres_incorrectes = 0,erreurs = 0,lettres_trouvees = 0;
+int 	nb_lettres_incorrectes = 0,erreurs = 0,lettres_trouvees = 0,total_lettres = 0;
+char 	*synonyme;
     
-if(n == 2) strcpy(dico,t[1]); else strcpy(dico,DICO); 
+if(n == 2) strcpy(dicoName,t[1]); else strcpy(dicoName,DICO); 
 
 //decoupe des fichiers de mots dans un tableau en memoire avec des 0 en caractere terminateur
-if((dictionary = read_dictionary(dico,&word_count)) == NULL) {
+if((dictionary = read_dictionary(dicoName,&word_count)) == NULL) {
     fprintf(stderr, "impossible de lire le fichier %s\n", DICO);
+    return(-1);
+    }
+
+// Charger le dictionnaire de synonymes
+if((dicoS = charger_synonymes(SYNONYMES)) == NULL) {
+    printf("Erreur de chargement du dictionnaire des synonymes.\n");
     return(-1);
     }
 
 // lecture du score dans un fichier
 record = score = 0;
-lectureScoreDansFichier();
+lectureScoreDansFichier(dicoName);
 			       
 //les signaux ...
 (void) signal(SIGINT, finish);           /* arrange interrupts to terminate */
@@ -232,7 +483,6 @@ signal(SIGQUIT,finish);
 signal(SIGKILL,finish);
 signal(SIGTERM,finish);
 signal(SIGCONT,finish);
-
 
 // Initialisation ncurses avec plus de contrôles
 initscr();            // Initialise l'écran
@@ -249,6 +499,7 @@ init_pair(1,COLOR_BLUE,-1);
 init_pair(2,COLOR_BLUE,-1);
 init_pair(3,COLOR_GREEN,-1);
 init_pair(4,COLOR_RED,-1);
+init_pair(5,COLOR_YELLOW,-1);
 
 // Définir le fond de l'écran principal
 bkgd(COLOR_PAIR(2));
@@ -286,16 +537,29 @@ do {
 // Choisir un mot aléatoirement
 mot_a_chercher = strdup(select_random_word(dictionary,word_count));
     
-// Initialisation du jeu
-for(i = 0;i < strlen(mot_a_chercher);i ++) 
-    mot_affiche[i] = '_';
+// Chercher un synonyme 
+synonyme = fct_synonyme(dicoS,mot_a_chercher);
+
+// Initialisation du mot à deviner
+for(i = 0;i < strlen(mot_a_chercher);i ++) {
+    	if(isalpha(mot_a_chercher[i])) 
+        	mot_affiche[i] = '_'; // Masquer les lettres
+     	else 
+        	mot_affiche[i] = mot_a_chercher[i]; // Afficher directement les caractères spéciaux comme le tiret
+	}
 mot_affiche[strlen(mot_a_chercher)] = '\0';
+
+
 max_erreurs = calcul_max_tentatives(mot_a_chercher);
 for(i = 0;i < MAX_WRONG_LETTERS;i ++)
 	lettres_incorrectes[i] = 0; 
-nb_lettres_incorrectes = erreurs = lettres_trouvees = lettre_deja_saisie = 0;
+nb_lettres_incorrectes = erreurs = lettres_trouvees = lettre_deja_saisie = total_lettres= 0;
 
-while(erreurs < max_erreurs && lettres_trouvees < strlen(mot_a_chercher)) {
+for(i = 0;i < strlen(mot_a_chercher);i ++) 
+    if(isalpha(mot_a_chercher[i])) 
+        total_lettres ++;
+
+while(erreurs < max_erreurs && lettres_trouvees < total_lettres) {
     // Effacer et réinitialiser les fenêtres
     
     // wclear(win_jeu);
@@ -322,11 +586,18 @@ while(erreurs < max_erreurs && lettres_trouvees < strlen(mot_a_chercher)) {
         
     // Demander une lettre
     mvwprintw(win_jeu, 10, 2, "Entrez une lettre : ");
+
 #ifdef DEBUG
     //verifications ...OH
     mvwprintw(win_jeu, 12, 2, "%s ",mot_a_chercher);
 #endif
         
+    if(erreurs > 3 && synonyme)  {
+        wattron(win_fin,COLOR_PAIR(5));
+    	mvwprintw(win_jeu,14,2,"%s",synonyme);
+        wattroff(win_fin,COLOR_PAIR(5));
+    	}
+
     // Rafraîchir toutes les fenêtres
     wrefresh(win_jeu);
     wrefresh(win_pendu);
@@ -336,21 +607,25 @@ while(erreurs < max_erreurs && lettres_trouvees < strlen(mot_a_chercher)) {
     ch = getch();
         
     // Vérifier si c'est une lettre valide
-    if (ch < 'a' || ch > 'z') 
+    if(ch < 'a' || ch > 'z') 
 	    continue;
     
-    //verifier que une bonne lettre deja trouve ne passe pas en mauvaise reponse en incremnetant lettres_incorrectes
-    if(deja_trouve(ch,mot_affiche,strlen(mot_a_chercher)))
-	    continue;    
-
     trouve = 0;
-    for(i = 0; i < strlen(mot_a_chercher);i ++) 
-        if(mot_a_chercher[i] == ch && mot_affiche[i] == '_') {
-            mot_affiche[i] = ch;
-            trouve = 1;
-            lettres_trouvees ++;
-            }
-        
+    for(i = 0;i < strlen(mot_a_chercher);i ++) {
+    	if(!isalpha(mot_a_chercher[i])) 
+		continue; // Ignorer les caractères spéciaux
+
+    	if(mot_a_chercher[i] == ch )	{
+		trouve = 1;
+		if(mot_affiche[i] != '_') 
+			continue;
+		else	{
+       			mot_affiche[i] = ch;
+       			lettres_trouvees ++;
+    			}
+		}
+	}
+ 
     if(!trouve) {
         // Vérifier si la lettre n'a pas déjà été saisie incorrectement
         lettre_deja_saisie = 0;
@@ -388,7 +663,7 @@ while(erreurs < max_erreurs && lettres_trouvees < strlen(mot_a_chercher)) {
     for(i = 0; i < nb_lettres_incorrectes;i ++)
         mvwprintw(win_lettres_incorrectes,2 + i/10,2 + (i%10)*2, "%c", lettres_incorrectes[i]);
 
-if(lettres_trouvees >= strlen(mot_a_chercher)) {
+if(lettres_trouvees >= total_lettres) {
         wattron(win_fin,COLOR_PAIR(3));
     	mvwprintw(win_fin, 2, 2, "Félicitations ! Vous avez gagné !");
     	mvwprintw(win_fin, 3, 2, "Le mot était : %s", mot_a_chercher);
@@ -441,8 +716,6 @@ wrefresh(win_fin);
     	wclear(win_fin);
     	wrefresh(win_fin);
     	}
-
-
 } while(rejouer);    
 
 //wgetch(win_fin);
@@ -450,6 +723,9 @@ wrefresh(win_fin);
 //Libération mémoire et fermeture ncurses
 //free(mot_a_chercher);
 //free_dictionary(dictionary,word_count);
+
+// Libérer la mémoire
+liberer_dictionnaireS(dicoS);
 
 finish(0);
 return(0);
