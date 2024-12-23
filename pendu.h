@@ -9,7 +9,7 @@
 #define LG_DICONAME	32
 
 //a décomenter pour test
-#define DEBUG	1
+//#define DEBUG	1
 
 #define BEEP	1
 
