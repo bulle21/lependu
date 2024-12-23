@@ -1,6 +1,5 @@
 #include "pendu.h"
 
-
 // Structure pour représenter un mot et ses synonymes
 struct S_MotSynonymes {
     	char *mot;           // Le mot principal
@@ -23,13 +22,12 @@ char 	dicoName[LG_DICONAME],
 struct 	S_DictionnaireSynonymes *dicoS;
 
 
-
 // Fonction pour crypter/décrypter une chaîne (utilise XOR)
 void encrypt_decrypt(char *str) {
-    int i;
-    for(i = 0; str[i] != '\0'; i++) {
-        str[i] = str[i] ^ ENCRYPTION_KEY;
-    }
+int i;
+
+for(i = 0;str[i] != '\0';i ++) 
+    str[i] ^= ENCRYPTION_KEY;
 }
 
 // Fonction modifiée pour écrire le score crypté
@@ -59,12 +57,11 @@ if(temp == NULL) {
 file = fopen(FICHIER_DES_SCORES, "r");
 if(file != NULL) {
     while(fgets(ligne, sizeof(ligne), file)) {
-        
         // Retirer le saut de ligne pour le décryptage
-        ligne[strcspn(ligne, "\n")] = '\0';
+        ligne[strcspn(ligne,"\n")] = '\0';
         
         // Décrypter la ligne pour la comparaison
-        strcpy(decrypted_line, ligne);
+        strcpy(decrypted_line,ligne);
         encrypt_decrypt(decrypted_line);
 
         // Vérifier si la ligne correspond au fichier
@@ -76,9 +73,8 @@ if(file != NULL) {
             updated = 1;
             } 
 	else 
-            fprintf(temp, "%s\n", ligne); // Garder la ligne cryptée originale
+            fprintf(temp,"%s\n", ligne); // Garder la ligne cryptée originale
         }
-
     fclose(file);
     }
 
@@ -88,16 +84,14 @@ if(!updated) {
     encrypt_decrypt(encrypted_line);
     fprintf(temp,"%s\n",encrypted_line);
     }
-
 fclose(temp);
 
 // Remplacer le fichier principal avec le fichier temporaire
-if(rename(temp_filename, FICHIER_DES_SCORES) != 0) {
+if(rename(temp_filename,FICHIER_DES_SCORES) != 0) {
     perror("Erreur lors du remplacement du fichier des scores");
     remove(temp_filename);
     }
 }
-
 
 // Fonction modifiée pour lire le score crypté
 void lectureScoreDansFichier(char *f) 
@@ -114,16 +108,16 @@ if(file != NULL) {
         ligne[strcspn(ligne, "\n")] = '\0';
             
         // Décrypter la ligne
-        strcpy(decrypted_line, ligne);
+        strcpy(decrypted_line,ligne);
         encrypt_decrypt(decrypted_line);
 
         // Extraire le nom du fichier
-        token = strtok(decrypted_line, ":");
-        if(token != NULL && strcmp(token, f) == 0) {
+        token = strtok(decrypted_line,":");
+        if(token != NULL && strcmp(token,f) == 0) {
             // Extraire le score
             token = strtok(NULL, ":");
-            if(token != NULL && strcmp(token, "Score") == 0) {
-                token = strtok(NULL, ":");
+            if(token != NULL && strcmp(token,"Score") == 0) {
+                token = strtok(NULL,":");
                 if(token != NULL) 
                     record = atoi(token);
                 }
@@ -149,7 +143,7 @@ for(i = 0;i < dico -> nb_mots;i ++) {
         free(dico -> dico[i].synonymes[j]);
     free(dico -> dico[i].synonymes);
     }
-free(dico->dico);
+free(dico -> dico);
 free(dico);
 }
 
@@ -202,10 +196,10 @@ dico -> nb_mots = 0;
 // Lire les lignes
 while(fgets(ligne,sizeof(ligne),fichier)) {
     // Supprimer le saut de ligne
-    ligne[strcspn(ligne, "\n")] = 0;
+    ligne[strcspn(ligne,"\n")] = '\0';
 
     // Séparer les mots
-    token = strtok(ligne, ",");
+    token = strtok(ligne,",");
     if(token == NULL) 
 	    continue;
 
@@ -335,10 +329,6 @@ for(i = 0; i < word_count; i++)
 free(words);
 }
 
-
-#include <stdio.h>
-#include <string.h>
-
 void enlever_accents(char *chaine) 
 {
 char *src = chaine;
@@ -378,7 +368,7 @@ while(*src) {
         src += 2; // Sauter les deux octets du caractère UTF-8
     	} 
     else 
-        dest[i++] = *src++; // Copier les caractères non accentués
+        dest[i ++] = *src ++; // Copier les caractères non accentués
     }
 
 dest[i] = '\0'; // Terminer la chaîne
@@ -386,65 +376,102 @@ strcpy(chaine,dest); // Copier la chaîne transformée dans l'original
 }
 
 
-void dessiner_pendu(WINDOW *win, PenduEtat etape) 
+void dessiner_pendu(WINDOW *win,PenduEtat etape,int couleur) 
 {
-    // Effacer la fenêtre avant de redessiner
+// Appliquer la couleur si spécifiée
+if(couleur > 0) 
+    wattron(win, COLOR_PAIR(couleur));
+
+// Effacer la fenêtre avant de redessiner
+wclear(win);
+box(win,0,0);
+
+mvwprintw(win,1,2,"Pendu :");
+
+// Dessin de la potence (toujours affichée)
+mvwprintw(win,2,10,"   +---+");
+mvwprintw(win,3,10,"   |   |");
+mvwprintw(win,4,10,"       |");
+mvwprintw(win,5,10,"       |");
+mvwprintw(win,6,10,"       |");
+mvwprintw(win,7,10,"       |");
+
+// Dessin progressif selon l'état
+if(etape >= TETE) {
+    	mvwprintw(win,4,10,"   O   |");
+    	mvwprintw(win,5,10,"       |");
+    	mvwprintw(win,6,10,"       |");
+    	mvwprintw(win,7,10,"       |");
+	}
+	
+if(etape >= CORPS) {
+    	mvwprintw(win,4,10,"   O   |");
+    	mvwprintw(win,5,10,"   |   |");
+    	mvwprintw(win,6,10,"       |");
+    	mvwprintw(win,7,10,"       |");
+	}
+	
+if(etape >= BRAS_GAUCHE) {
+      	mvwprintw(win,4,10,"   O   |");
+	mvwprintw(win,5,10,"  /|   |");
+       	mvwprintw(win,6,10,"       |");
+       	mvwprintw(win,7,10,"       |");
+    	}
+
+if(etape >= BRAS_DROIT) {
+       	mvwprintw(win,4,10,"   O   |");
+       	mvwprintw(win,5,10,"  /|\\  |");
+       	mvwprintw(win,6,10,"       |");
+       	mvwprintw(win,7,10,"       |");
+	}
+
+if(etape >= JAMBE_GAUCHE) {
+       	mvwprintw(win,4,10,"   O   |");
+       	mvwprintw(win,5,10,"  /|\\  |");
+       	mvwprintw(win,6,10,"  /    |");
+       	mvwprintw(win,7,10,"       |");
+	}
+
+if(etape >= JAMBE_DROITE) {
+       	mvwprintw(win,4, 10,"   O   |");
+       	mvwprintw(win,5, 10,"  /|\\  |");
+       	mvwprintw(win,6, 10,"  / \\  |");
+       	mvwprintw(win,7, 10,"       |");
+ 	}
+
+// Ligne de base (toujours affichée)
+mvwprintw(win,8,10, "=========");
+
+if(couleur > 0) 
+        wattroff(win, COLOR_PAIR(couleur));
+
+wrefresh(win);
+}
+
+
+// Ajout de la fonction pour faire clignoter le pendu
+void faire_clignoter_pendu(WINDOW *win) 
+{
+int i = 0;
+    
+// Faire clignoter 5 fois
+do	{
+    // Effacer le pendu
     wclear(win);
     box(win, 0, 0);
-
-    mvwprintw(win, 1, 2, "Pendu :");
-
-    // Dessin de la potence (toujours affichée)
-    mvwprintw(win, 2, 10, "   +---+");
-    mvwprintw(win, 3, 10, "   |   |");
-       	    	mvwprintw(win, 4, 10, "       |");
-            	mvwprintw(win, 5, 10, "       |");
-            	mvwprintw(win, 6, 10, "       |");
-            	mvwprintw(win, 7, 10, "       |");
-
-    // Dessin progressif selon l'état
-    if (etape >= TETE) {
-       	    	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "       |");
-            	mvwprintw(win, 6, 10, "       |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-    if (etape >= CORPS) {
-            	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "   |   |");
-            	mvwprintw(win, 6, 10, "       |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-    if (etape >= BRAS_GAUCHE) {
-            	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "  /|   |");
-            	mvwprintw(win, 6, 10, "       |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-    if (etape >= BRAS_DROIT) {
-            	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "  /|\\  |");
-            	mvwprintw(win, 6, 10, "       |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-    if (etape >= JAMBE_GAUCHE) {
-            	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "  /|\\  |");
-            	mvwprintw(win, 6, 10, "  /    |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-    if (etape >= JAMBE_DROITE) {
-            	mvwprintw(win, 4, 10, "   O   |");
-            	mvwprintw(win, 5, 10, "  /|\\  |");
-            	mvwprintw(win, 6, 10, "  / \\  |");
-            	mvwprintw(win, 7, 10, "       |");
-    		}
-
-    // Ligne de base (toujours affichée)
-    mvwprintw(win, 8, 10, "=========");
-
     wrefresh(win);
+    napms(250); // Pause de 500ms
+    
+    // Redessiner le pendu complet
+    dessiner_pendu(win,COMPLET,4);
+    wrefresh(win);
+    napms(250); // Pause de 500ms
+    } while(i++ < 2);
+
+dessiner_pendu(win,COMPLET,0);
+wrefresh(win);
 }
+
 
 // Fonction pour calcul dynamiquement les tentatives
 int calcul_max_tentatives(const char *mot) 
@@ -468,6 +495,7 @@ if(record < score)
 	ecrireScoreDansFichier(dicoName);
 
 // Libération mémoire et fermeture ncurses
+liberer_dictionnaireS(dicoS);
 free(mot_a_chercher);
 free_dictionary(dictionary,word_count);
 
@@ -561,198 +589,196 @@ box(win_fin,0,0);
 
 do {
 
-// Choisir un mot aléatoirement
-mot_a_chercher = strdup(select_random_word(dictionary,word_count));
+	// Choisir un mot aléatoirement
+	mot_a_chercher = strdup(select_random_word(dictionary,word_count));
     
-// Chercher un synonyme 
-synonyme = fct_synonyme(dicoS,mot_a_chercher);
+	// Chercher un synonyme 
+	synonyme = fct_synonyme(dicoS,mot_a_chercher);
 
-// Initialisation du mot à deviner
-for(i = 0;i < strlen(mot_a_chercher);i ++) {
-    	if(isalpha(mot_a_chercher[i])) 
-        	mot_affiche[i] = '_'; // Masquer les lettres
-     	else 
-        	mot_affiche[i] = mot_a_chercher[i]; // Afficher directement les caractères spéciaux comme le tiret
-	}
-mot_affiche[strlen(mot_a_chercher)] = '\0';
-
-
-max_erreurs = calcul_max_tentatives(mot_a_chercher);
-for(i = 0;i < MAX_WRONG_LETTERS;i ++)
-	lettres_incorrectes[i] = 0; 
-nb_lettres_incorrectes = erreurs = lettres_trouvees = lettre_deja_saisie = total_lettres= 0;
-
-for(i = 0;i < strlen(mot_a_chercher);i ++) 
-    if(isalpha(mot_a_chercher[i])) 
-        total_lettres ++;
-
-while(erreurs < max_erreurs && lettres_trouvees < total_lettres) {
-    // Effacer et réinitialiser les fenêtres
-    
-    // wclear(win_jeu);
-    //box(win_jeu, 0, 0);
-    //mvwprintw(win_jeu,2,15,"JEU DU PENDU");
-        
-    // Afficher le mot
-    mvwprintw(win_jeu,5,2,"Mot : ");
-    for(i = 0; i < strlen(mot_a_chercher); i++) 
-        mvwprintw(win_jeu,5,8 + i*2, "%c", mot_affiche[i]);
-        
-    // Afficher les erreurs
-    mvwprintw(win_jeu,7,2, "Erreurs : %d / %d", erreurs,max_erreurs);
-        
-    // Dessiner le pendu selon les erreurs
-    dessiner_pendu(win_pendu, (PenduEtat)((erreurs * JAMBE_DROITE) / max_erreurs));
-        
-    // Afficher les lettres incorrectes
-    wclear(win_lettres_incorrectes);
-    box(win_lettres_incorrectes,0,0);
-    mvwprintw(win_lettres_incorrectes,1,2, "Lettres incorrectes :");
-    for(i = 0; i < nb_lettres_incorrectes;i ++) 
-        mvwprintw(win_lettres_incorrectes,2 + i/10,2 + (i%10)*2, "%c", lettres_incorrectes[i]);
-        
-    // Demander une lettre
-    mvwprintw(win_jeu, 10, 2, "Entrez une lettre : ");
-
-#ifdef DEBUG
-    //verifications ...OH
-    mvwprintw(win_jeu, 12, 2, "%s ",mot_a_chercher);
-#endif
-        
-    if(erreurs > 3 && synonyme)  {
-        wattron(win_fin,COLOR_PAIR(5));
-    	mvwprintw(win_jeu,14,2,"%s",synonyme);
-        wattroff(win_fin,COLOR_PAIR(5));
-    	}
-
-    // Rafraîchir toutes les fenêtres
-    wrefresh(win_jeu);
-    wrefresh(win_pendu);
-    wrefresh(win_lettres_incorrectes);
-        
-    // Capturer la lettre
-    ch = getch();
-        
-    // Vérifier si c'est une lettre valide
-    if(ch < 'a' || ch > 'z') 
-	    continue;
-    
-    trouve = 0;
-    for(i = 0;i < strlen(mot_a_chercher);i ++) {
-    	if(!isalpha(mot_a_chercher[i])) 
-		continue; // Ignorer les caractères spéciaux
-
-    	if(mot_a_chercher[i] == ch )	{
-		trouve = 1;
-		if(mot_affiche[i] != '_') 
-			continue;
-		else	{
-       			mot_affiche[i] = ch;
-       			lettres_trouvees ++;
-    			}
+	// Initialisation du mot à deviner
+	for(i = 0;i < strlen(mot_a_chercher);i ++) {
+    		if(isalpha(mot_a_chercher[i])) 
+        		mot_affiche[i] = '_'; // Masquer les lettres
+     		else 
+        		mot_affiche[i] = mot_a_chercher[i]; // Afficher directement les caractères spéciaux comme le tiret
 		}
-	}
- 
-    if(!trouve) {
-        // Vérifier si la lettre n'a pas déjà été saisie incorrectement
-        lettre_deja_saisie = 0;
-        for(i = 0; i < nb_lettres_incorrectes; i++) 
-            if(lettres_incorrectes[i] == ch) {
-                lettre_deja_saisie = 1;
-                break;
-            	}
-        if(!lettre_deja_saisie) {
-            if(nb_lettres_incorrectes < MAX_WRONG_LETTERS) {
-                lettres_incorrectes[nb_lettres_incorrectes] = ch;
-                nb_lettres_incorrectes++;
-                }
-            erreurs ++;
-            }
-        }
-    }
+	mot_affiche[strlen(mot_a_chercher)] = '\0';
+
+
+	max_erreurs = calcul_max_tentatives(mot_a_chercher); // a ponderer s'il y a des tirets ....
+	for(i = 0;i < MAX_WRONG_LETTERS;i ++)
+		lettres_incorrectes[i] = 0; 
+	nb_lettres_incorrectes = erreurs = lettres_trouvees = lettre_deja_saisie = total_lettres= 0;
+
+	for(i = 0;i < strlen(mot_a_chercher);i ++) 
+    	if(isalpha(mot_a_chercher[i])) 
+        	total_lettres ++;
+
+	while(erreurs < max_erreurs && lettres_trouvees < total_lettres) {
+    	// Effacer et réinitialiser les fenêtres
     
-// Écran de fin
-
-//OH
-// Afficher le mot
-    mvwprintw(win_jeu,5,2,"Mot : ");
-    for(i = 0; i < strlen(mot_a_chercher); i++)
-        mvwprintw(win_jeu,5,8 + i*2, "%c", mot_affiche[i]);
-
-    // Afficher les erreurs
-    mvwprintw(win_jeu,7,2, "Erreurs : %d / %d", erreurs, calcul_max_tentatives(mot_a_chercher));
-
-
-    // Afficher les lettres incorrectes
-    wclear(win_lettres_incorrectes);
-    box(win_lettres_incorrectes,0,0);
-    mvwprintw(win_lettres_incorrectes,1,2, "Lettres incorrectes :");
-    for(i = 0; i < nb_lettres_incorrectes;i ++)
-        mvwprintw(win_lettres_incorrectes,2 + i/10,2 + (i%10)*2, "%c", lettres_incorrectes[i]);
-
-if(lettres_trouvees >= total_lettres) {
-        wattron(win_fin,COLOR_PAIR(3));
-    	mvwprintw(win_fin, 2, 2, "Félicitations ! Vous avez gagné !");
-    	mvwprintw(win_fin, 3, 2, "Le mot était : %s", mot_a_chercher);
-	mvwprintw(win_jeu,18,35,"Score:%3d/%3d",++ score,++essais);
-        wattroff(win_fin,COLOR_PAIR(3));
-    	} 
-else {
-        wattron(win_fin,COLOR_PAIR(4));
-    	mvwprintw(win_fin,2,2,"Dommage ! Vous avez perdu.");
-        wattroff(win_fin,COLOR_PAIR(4));
-    	mvwprintw(win_fin,3,2,"Le mot était : %s", mot_a_chercher);
+    	// wclear(win_jeu);
+    	//box(win_jeu, 0, 0);
+    	//mvwprintw(win_jeu,2,15,"JEU DU PENDU");
+        
+    	// Afficher le mot
+    	mvwprintw(win_jeu,5,2,"Mot : ");
+    	for(i = 0; i < strlen(mot_a_chercher); i++) 
+        	mvwprintw(win_jeu,5,8 + i*2, "%c", mot_affiche[i]);
+       	 
+    	// Afficher les erreurs
+    	mvwprintw(win_jeu,7,2, "Erreurs : %d / %d", erreurs,max_erreurs);
+        
     	// Dessiner le pendu selon les erreurs
-	essais ++;
-    	dessiner_pendu(win_pendu, COMPLET);
+    	dessiner_pendu(win_pendu,(PenduEtat)((erreurs * JAMBE_DROITE) / max_erreurs),1);
+        
+    	// Afficher les lettres incorrectes
+    	wclear(win_lettres_incorrectes);
+    	box(win_lettres_incorrectes,0,0);
+    	mvwprintw(win_lettres_incorrectes,1,2, "Lettres incorrectes :");
+    	for(i = 0; i < nb_lettres_incorrectes;i ++) 
+        	mvwprintw(win_lettres_incorrectes,2 + i/10,2 + (i%10)*2, "%c", lettres_incorrectes[i]);
+        
+    	// Demander une lettre
+    	mvwprintw(win_jeu, 10, 2, "Entrez une lettre : ");
+
+	#ifdef DEBUG
+    	//verifications ...OH
+    	mvwprintw(win_jeu, 12, 2, "%s ",mot_a_chercher);
+	#endif
+        
+    	if(erreurs > 3 && synonyme)  {
+        	wattron(win_fin,COLOR_PAIR(5));
+    		mvwprintw(win_jeu,14,2,"%s",synonyme);
+        	wattroff(win_fin,COLOR_PAIR(5));
+    		}
+
+    	// Rafraîchir toutes les fenêtres
+    	wrefresh(win_jeu);
+    	wrefresh(win_pendu);
+    	wrefresh(win_lettres_incorrectes);
+       	 
+    	// Capturer la lettre
+    	ch = getch();
+        
+    	// Vérifier si c'est une lettre valide
+    	if(ch < 'a' || ch > 'z') 
+	    	continue;
+    
+    	trouve = 0;
+    	for(i = 0;i < strlen(mot_a_chercher);i ++) {
+    		if(!isalpha(mot_a_chercher[i])) 
+			continue; // Ignorer les caractères spéciaux
+	
+    		if(mot_a_chercher[i] == ch )	{
+			trouve = 1;
+			if(mot_affiche[i] != '_') 
+				continue;
+			else	{
+       				mot_affiche[i] = ch;
+       				lettres_trouvees ++;
+    				}
+			}
+		}
+	 
+    	if(!trouve) {
+        	// Vérifier si la lettre n'a pas déjà été saisie incorrectement
+        	lettre_deja_saisie = 0;
+        	for(i = 0; i < nb_lettres_incorrectes; i++) 
+            	if(lettres_incorrectes[i] == ch) {
+                	lettre_deja_saisie = 1;
+                	break;
+            		}
+        	if(!lettre_deja_saisie) {
+            	if(nb_lettres_incorrectes < MAX_WRONG_LETTERS) {
+                	lettres_incorrectes[nb_lettres_incorrectes] = ch;
+                	nb_lettres_incorrectes++;
+                	}
+            	erreurs ++;
+            	}
+        	}
+    	}
+   	 
+	// Écran de fin
+	
+	//OH
+	// Afficher le mot
+    	mvwprintw(win_jeu,5,2,"Mot : ");
+    	for(i = 0; i < strlen(mot_a_chercher); i++)
+        	mvwprintw(win_jeu,5,8 + i*2, "%c", mot_affiche[i]);
+	
+    	// Afficher les erreurs
+    	mvwprintw(win_jeu,7,2, "Erreurs : %d / %d", erreurs, calcul_max_tentatives(mot_a_chercher));
+
+
+    	// Afficher les lettres incorrectes
+    	wclear(win_lettres_incorrectes);
+    	box(win_lettres_incorrectes,0,0);
+    	mvwprintw(win_lettres_incorrectes,1,2, "Lettres incorrectes :");
+    	for(i = 0; i < nb_lettres_incorrectes;i ++)
+        	mvwprintw(win_lettres_incorrectes,2 + i/10,2 + (i%10)*2, "%c", lettres_incorrectes[i]);
+	
+	if(lettres_trouvees >= total_lettres) {
+        	wattron(win_fin,COLOR_PAIR(3));
+    		mvwprintw(win_fin, 2, 2, "Félicitations ! Vous avez gagné !");
+    		mvwprintw(win_fin, 3, 2, "Le mot était : %s", mot_a_chercher);
+		mvwprintw(win_jeu,18,35,"Score:%3d/%3d",++ score,++ essais);
+        	wattroff(win_fin,COLOR_PAIR(3));
+    		} 
+    
+	else {
+    		wattron(win_fin, COLOR_PAIR(4));
+    		mvwprintw(win_fin, 2, 2, "Dommage ! Vous avez perdu.");
+    		wattroff(win_fin, COLOR_PAIR(4));
+    		mvwprintw(win_fin, 3, 2, "Le mot était : %s", mot_a_chercher);
+    
+    		// Dessiner le pendu complet et le faire clignoter
+    		dessiner_pendu(win_pendu,COMPLET,4);
+    		wrefresh(win_pendu);
+    
+    		essais ++;
+
 #ifdef BEEP
-		beep();
+    		beep();
 #endif
-    	}
-    
-// Rafraîchir toutes les fenêtres
-wrefresh(win_jeu);
-wrefresh(win_pendu);
-wrefresh(win_lettres_incorrectes);
-wrefresh(win_fin);
+		}
 
+	// Rafraîchir toutes les fenêtres
+	wrefresh(win_jeu);
+	wrefresh(win_pendu);
+	wrefresh(win_lettres_incorrectes);
+	wrefresh(win_fin);
+	
+	// Fenêtre de "rejouer"
+    	WINDOW *win_rejouer = newwin(5, 40, (LINES - 5) / 2, (COLS - 40) / 2);
+    	box(win_rejouer, 0, 0);
+    	mvwprintw(win_rejouer, 1, 2, "Appuyez sur ESPACE pour rejouer");
+    	mvwprintw(win_rejouer, 2, 2, "Ou sur une autre touche pour quitter.");
+    	wrefresh(win_rejouer);
+	
+	if(lettres_trouvees < total_lettres) 
+	    	faire_clignoter_pendu(win_pendu);
 
+    	// Capturer la réponse
+    	choix = wgetch(win_rejouer);
+    	wclear(win_rejouer);
+    	wrefresh(win_rejouer);
+    	delwin(win_rejouer);
+	
+    	// Décider de rejouer ou non
+    	rejouer = (choix == ' ');
+    	if(rejouer)	{
+    		free(mot_a_chercher);
+    		wclear(win_jeu);
+    		box(win_jeu, 0, 0);
+    		mvwprintw(win_jeu,2,15,"JEU DU PENDU");
+		mvwprintw(win_jeu,18,35,"Score:%3d/%3d",score,essais);
+		mvwprintw(win_jeu,18,2,"Record:%3d",record);
+    		wclear(win_fin);
+    		wrefresh(win_fin);
+    		}
 
-// Fenêtre de "rejouer"
-    WINDOW *win_rejouer = newwin(5, 40, (LINES - 5) / 2, (COLS - 40) / 2);
-    box(win_rejouer, 0, 0);
-    mvwprintw(win_rejouer, 1, 2, "Appuyez sur ESPACE pour rejouer");
-    mvwprintw(win_rejouer, 2, 2, "Ou sur une autre touche pour quitter.");
-    wrefresh(win_rejouer);
-
-    // Capturer la réponse
-    choix = wgetch(win_rejouer);
-    wclear(win_rejouer);
-    wrefresh(win_rejouer);
-    delwin(win_rejouer);
-
-    // Décider de rejouer ou non
-    rejouer = (choix == ' ');
-    if(rejouer)	{
-    	free(mot_a_chercher);
-    	wclear(win_jeu);
-    	box(win_jeu, 0, 0);
-    	mvwprintw(win_jeu,2,15,"JEU DU PENDU");
-	mvwprintw(win_jeu,18,35,"Score:%3d/%3d",score,essais);
-	mvwprintw(win_jeu,18,2,"Record:%3d",record);
-    	wclear(win_fin);
-    	wrefresh(win_fin);
-    	}
-} while(rejouer);    
-
-//wgetch(win_fin);
-    
-//Libération mémoire et fermeture ncurses
-//free(mot_a_chercher);
-//free_dictionary(dictionary,word_count);
-
-// Libérer la mémoire
-liberer_dictionnaireS(dicoS);
+	} while(rejouer);    
 
 finish(0);
 return(0);

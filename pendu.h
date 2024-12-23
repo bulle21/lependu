@@ -9,7 +9,7 @@
 #define LG_DICONAME	32
 
 //a décomenter pour test
-//#define DEBUG	1
+#define DEBUG	1
 
 #define BEEP	1
 
@@ -55,7 +55,7 @@ typedef enum {
 char 	**read_dictionary(const char *,int *);
 char 	*select_random_word(char **,int);
 void 	free_dictionary(char **,int);
-void 	dessiner_pendu(WINDOW *,PenduEtat);
+void 	dessiner_pendu(WINDOW *,PenduEtat,int);
 int 	calcul_max_tentatives(const char *);
 void 	finish(int);
 void 	lectureScoreDansFichier(char *);
