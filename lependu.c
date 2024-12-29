@@ -1,4 +1,5 @@
 #include "pendu.h"
+// version maj dans github
 
 // Structure pour représenter un mot et ses synonymes
 struct S_MotSynonymes {
@@ -23,7 +24,8 @@ struct 	S_DictionnaireSynonymes *dicoS;
 
 
 // Fonction pour crypter/décrypter une chaîne (utilise XOR)
-void encrypt_decrypt(char *str) {
+void encrypt_decrypt(char *str) 
+{
 int i;
 
 for(i = 0;str[i] != '\0';i ++) 
@@ -603,7 +605,6 @@ do {
         		mot_affiche[i] = mot_a_chercher[i]; // Afficher directement les caractères spéciaux comme le tiret
 		}
 	mot_affiche[strlen(mot_a_chercher)] = '\0';
-
 
 	max_erreurs = calcul_max_tentatives(mot_a_chercher); // a ponderer s'il y a des tirets ....
 	for(i = 0;i < MAX_WRONG_LETTERS;i ++)

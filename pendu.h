@@ -64,5 +64,6 @@ void 	liberer_dictionnaireS(struct S_DictionnaireSynonymes *);
 struct  S_DictionnaireSynonymes *charger_synonymes(const char *);
 char 	*fct_synonyme(struct S_DictionnaireSynonymes *,const char *);
 void 	enlever_accents(char *);
+void 	encrypt_decrypt(char *); 
 
 #endif
