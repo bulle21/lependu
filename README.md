@@ -1,4 +1,7 @@
 #  en langage C
+
+![Le jeu du pendu](demo.gif)
+
 ecrit avec ncurses
 
 
